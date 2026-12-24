@@ -103,9 +103,6 @@ supply the derivatives, and they are not equivalent:
 pip install stress-audit
 ```
 
-(Stage-1 note: not yet uploaded; this tree is the
-pre-release package.)
-
 ## Quick start
 
 ```python

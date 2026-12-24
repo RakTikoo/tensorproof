@@ -99,9 +99,15 @@ supply the derivatives, and they are not equivalent:
 
 ## Install
 
+From source (this is the only install route at present — the package is
+not yet on PyPI):
+
 ```sh
-pip install tensorproof
+pip install git+https://github.com/RakTikoo/tensorproof
 ```
+
+A PyPI upload is pending — `pip install tensorproof` will work once it
+lands.
 
 ## Quick start
 

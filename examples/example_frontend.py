@@ -1,5 +1,5 @@
 """Example: audit points through the metric-callable
-front end (stress_audit.frontend) -- hand over a metric
+front end (tensorproof.frontend) -- hand over a metric
 as a callable, get the audit at a point.
 
 1. Schwarzschild (M = 1) at (t, r, theta, phi) =
@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(
 
 from mpmath import mp  # noqa: E402
 
-from stress_audit import frontend  # noqa: E402
+from tensorproof import frontend  # noqa: E402
 
 mp.dps = 50
 M = mp.mpf(1)

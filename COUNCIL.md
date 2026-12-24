@@ -1,5 +1,12 @@
 # Council record — stress-audit packaging check
 
+**Rename note (2026-12-24):** the package was renamed from
+`stress-audit` to **tensorproof** after this council round, at
+Rakshit's direction. The record below is kept verbatim as
+history — it discusses the old name, including the seats'
+disagreement about it. The rename happened before any PyPI
+publication, so no published name was unwound.
+
 Date: 2026-12-23. Brief: `council-brief.md` (identical to both
 seats, written for this round). Seats, via the programme's
 existing custom connectors: Groq `openai/gpt-oss-120b` and

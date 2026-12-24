@@ -7,11 +7,11 @@ entries may be floats, numpy values, or mpmath numbers)
 and returns the point audit: the Einstein tensor ``G``,
 the stress-energy ``T = G / (8 pi)`` (geometrized units),
 ``T`` read in the fully g-orthonormal TRUE frame of
-:mod:`stress_audit.frames`, the Hawking-Ellis Type-I
+:mod:`tensorproof.frames`, the Hawking-Ellis Type-I
 read and NEC/WEC/SEC/DEC margins of
-:mod:`stress_audit.spectrum`, and the D3 read.  It is a
+:mod:`tensorproof.spectrum`, and the D3 read.  It is a
 thin orchestration of the existing instruments --
-:func:`stress_audit.einstein.einstein_mp` does the
+:func:`tensorproof.einstein.einstein_mp` does the
 tensor work -- and changes none of them.
 
 Derivatives, two paths, and the difference matters:

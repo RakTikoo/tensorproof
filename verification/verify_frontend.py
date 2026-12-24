@@ -1,5 +1,5 @@
 """Front-end verification (stage 2a): the metric-callable
-front end (stress_audit.frontend) on two standard
+front end (tensorproof.frontend) on two standard
 spacetimes with known answers, through BOTH derivative
 paths.
 
@@ -33,7 +33,7 @@ sys.path.insert(0, '/home/hatch/workspace/warp-library')
 import numpy as np  # noqa: E402
 from mpmath import mp  # noqa: E402
 
-from stress_audit import einstein, frontend  # noqa: E402
+from tensorproof import einstein, frontend  # noqa: E402
 
 mp.dps = 50
 Z = mp.mpf(0)

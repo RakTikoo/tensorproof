@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, '/home/hatch/workspace/warp-library')
 
 import numpy as np  # noqa: E402
-from stress_audit import einstein, frames, spectrum  # noqa: E402
+from tensorproof import einstein, frames, spectrum  # noqa: E402
 
 
 def flrw_G(a, ad, add):
@@ -36,7 +36,7 @@ def margins_of_G(G, g_diag):
     # metric is a^2 delta, whose tangential eigenvalue
     # a^2 != 1 is exactly the case the metric frame
     # misreads (the I-993-1 subtlety, documented in
-    # stress_audit.frames).
+    # tensorproof.frames).
     from mpmath import mp
     mp.dps = 50
     gm = mp.diag([mp.mpf(float(v)) for v in g_diag])

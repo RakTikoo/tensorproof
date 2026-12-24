@@ -1,4 +1,4 @@
-# Verification — stress-audit v0.1.0 (stages 1 + 2a)
+# Verification — tensorproof v0.1.0 (stages 1 + 2a)
 
 Every instrument in the package was (a) unit-tested and
 (b) re-run against the banked records of the phase it was
@@ -137,7 +137,7 @@ points with 0 falsifications.
 
 ## 5. Unit suite
 
-27 tests (`tests/test_stress_audit.py`, unittest; 21
+27 tests (`tests/test_tensorproof.py`, unittest; 21
 from stage 1 plus 6 front-end tests), all passing under
 both interpreters. Three examples in `examples/` run
 clean (Schwarzschild max |T| = 7.1e-54 at 50 digits;

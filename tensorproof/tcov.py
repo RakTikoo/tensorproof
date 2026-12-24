@@ -35,7 +35,7 @@ convicted route reading -9.3e-4 where the sound route
 987 route (radial leg n / sqrt(B) with B = 1/(1 - 2m/r)).
 That frame is orthonormal in the UNWRAPPED metric; at
 points where sigma != 0 the deciding frame is the true
-frame of stress_audit.frames (see frame_mp_true and
+frame of tensorproof.frames (see frame_mp_true and
 incident I-993-1).  ``point_read_mp`` therefore defaults
 to the true frame; frame='radial' reproduces the 987
 banked form.

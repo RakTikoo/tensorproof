@@ -31,7 +31,7 @@ phase 986, re-issued through the sound route in phase
 
 The point read is supplied by the caller:
 ``read(beta, r, theta) -> {'min_margin': float|None,
-'D3n': float, 'vac': bool}`` -- stress_audit.tcov's
+'D3n': float, 'vac': bool}`` -- tensorproof.tcov's
 ``point_read_mp`` has exactly this shape.  The
 certificate is only as sound as the read and the
 stencil's smoothness assumptions; it is a bound under

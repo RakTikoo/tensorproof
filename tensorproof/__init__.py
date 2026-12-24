@@ -1,4 +1,4 @@
-"""stress-audit: numerical and symbolic auditing tools
+"""tensorproof: numerical and symbolic auditing tools
 for energy conditions in general-relativistic spacetimes.
 
 Instruments (each module documents its provenance in the

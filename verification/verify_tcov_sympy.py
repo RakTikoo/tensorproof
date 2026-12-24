@@ -13,7 +13,7 @@ import numpy as np  # noqa: E402
 import sympy as sp  # noqa: E402
 from mpmath import mp  # noqa: E402
 
-from stress_audit import tcov  # noqa: E402
+from tensorproof import tcov  # noqa: E402
 
 mp.dps = 50
 

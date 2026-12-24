@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stress-audit"
+name = "tensorproof"
 version = "0.1.0"
 description = "Numerical and symbolic auditing tools for energy conditions in GR spacetimes: orthonormal frames, Hawking-Ellis spectrum margins, Einstein tensor cores, arbitrary-precision stress-energy reads, and a margin-variation cell certificate."
 readme = "README.md"
@@ -12,12 +12,12 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "mpmath>=1.2"]
 
 [project.urls]
-Homepage = "https://github.com/RakTikoo/stress-audit"
-Repository = "https://github.com/RakTikoo/stress-audit"
-Issues = "https://github.com/RakTikoo/stress-audit/issues"
+Homepage = "https://github.com/RakTikoo/tensorproof"
+Repository = "https://github.com/RakTikoo/tensorproof"
+Issues = "https://github.com/RakTikoo/tensorproof/issues"
 
 [project.optional-dependencies]
 dev = ["sympy>=1.12"]
 
 [tool.setuptools]
-packages = ["stress_audit"]
+packages = ["tensorproof"]

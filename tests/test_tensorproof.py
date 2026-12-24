@@ -1,4 +1,4 @@
-"""Tests for stress_audit.  Run: python3 -m unittest
+"""Tests for tensorproof.  Run: python3 -m unittest
 discover -s tests -v   (from the warp-library root)."""
 
 import unittest
@@ -6,8 +6,8 @@ import unittest
 import numpy as np
 from mpmath import mp
 
-import stress_audit as sa
-from stress_audit import (einstein, frames, frontend,
+import tensorproof as sa
+from tensorproof import (einstein, frames, frontend,
                           spectrum, tcov)
 
 mp.dps = 50

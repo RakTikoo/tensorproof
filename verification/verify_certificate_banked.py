@@ -19,7 +19,7 @@ from mpmath import mp  # noqa: E402
 mp.dps = 50
 
 import p987_lib as S987  # noqa: E402
-from stress_audit import certificate, tcov  # noqa: E402
+from tensorproof import certificate, tcov  # noqa: E402
 
 builder = S987.build_member()
 PROFILES = {

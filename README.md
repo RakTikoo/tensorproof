@@ -1,4 +1,4 @@
-# stress-audit
+# tensorproof
 
 Numerical and symbolic auditing tools for energy
 conditions in general-relativity spacetimes: given a
@@ -13,7 +13,7 @@ claim about any spacetime.
 
 ## What's inside
 
-- **`stress_audit.frontend`** — the metric-callable
+- **`tensorproof.frontend`** — the metric-callable
   front end, and the easiest way in: hand over a metric
   as a callable `g(x)` plus a point, and get back the
   audit at that point — Einstein tensor, stress-energy
@@ -24,7 +24,7 @@ claim about any spacetime.
   exactly as given; or differenced for you in arbitrary
   precision, with the error estimate reported alongside
   the result.
-- **`stress_audit.frames`** — adapted orthonormal frames
+- **`tensorproof.frames`** — adapted orthonormal frames
   for an ADM-form metric and a spatial direction, in
   float64 and in mpmath. Two mp frames are provided on
   purpose: the *metric frame* (tangential legs
@@ -35,7 +35,7 @@ claim about any spacetime.
   orthonormal and misreads margins. `check_frame_mp`
   measures the defect exactly — run it before trusting
   a metric-frame read.
-- **`stress_audit.spectrum`** — Hawking–Ellis reads from
+- **`tensorproof.spectrum`** — Hawking–Ellis reads from
   a framed stress tensor: Type-I classification and
   NEC/WEC/SEC/DEC margins, in mpmath (strict tolerance)
   and an independent float64 implementation, plus the
@@ -43,7 +43,7 @@ claim about any spacetime.
   polynomial of the (t, radial, in-plane) 3×3 block,
   normalised by s⁴ — a sharp Type-I/degeneracy
   diagnostic.
-- **`stress_audit.einstein`** — the Einstein tensor from
+- **`tensorproof.einstein`** — the Einstein tensor from
   a metric and its first/second derivative tensors (no
   finite differencing, no ansatz): a batched float64
   core completed for all derivative directions e = 0..3
@@ -51,7 +51,7 @@ claim about any spacetime.
   specialisation is exact for stationary metrics and
   silently wrong otherwise), and an mpmath single-point
   twin.
-- **`stress_audit.tcov`** — arbitrary-precision
+- **`tensorproof.tcov`** — arbitrary-precision
   stress-energy for one radial-profile metric family
   (g_tt = −Phi·e^{2a(r)}, g_tx = −Phi·β·S(r),
   g_ij = Phi·(δ_ij + ψ n_i n_j), Phi = e^{2σ(r)}), with
@@ -62,7 +62,7 @@ claim about any spacetime.
   correction to the research code it was transcribed
   from (a frame-tensor derivative term that had escaped
   a 1/r factor).
-- **`stress_audit.certificate`** — a margin-variation
+- **`tensorproof.certificate`** — a margin-variation
   cell certificate: given any point-read callable
   returning (min margin, D3n) over (r, θ), bound the
   read's variation over a whole cell with
@@ -100,7 +100,7 @@ supply the derivatives, and they are not equivalent:
 ## Install
 
 ```sh
-pip install stress-audit
+pip install tensorproof
 ```
 
 ## Quick start
@@ -108,7 +108,7 @@ pip install stress-audit
 ```python
 import math
 
-from stress_audit import frontend
+from tensorproof import frontend
 
 def g(x):  # Schwarzschild, M = 1, spherical coords
     t, r, th, ph = [float(v) for v in x]
@@ -124,7 +124,7 @@ print(res['diff_error'])   # the differencing estimate,
 ```
 
 ```python
-from stress_audit import certificate
+from tensorproof import certificate
 
 def read(beta, r, theta):
     # your point read: {'min_margin': ..., 'D3n': ...}

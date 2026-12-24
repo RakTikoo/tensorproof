@@ -1,5 +1,5 @@
 """Example: audit two points of a radial-profile
-spacetime with stress_audit.
+spacetime with tensorproof.
 
 1. Schwarzschild (vacuum): the packaged mp route must
    return zero stress-energy.
@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(
 
 from mpmath import mp  # noqa: E402
 
-from stress_audit import tcov  # noqa: E402
+from tensorproof import tcov  # noqa: E402
 
 mp.dps = 50
 ZERO = lambda r: (mp.mpf(0), mp.mpf(0), mp.mpf(0))  # noqa: E731

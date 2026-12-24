@@ -21,7 +21,7 @@ from mpmath import mp  # noqa: E402
 mp.dps = 50
 
 import p993_lib as L993  # noqa: E402
-from stress_audit import frames, spectrum, tcov  # noqa: E402
+from tensorproof import frames, spectrum, tcov  # noqa: E402
 
 builder = L993._PertBuilder(L993.builder_member(),
                             L993.ISLAND)

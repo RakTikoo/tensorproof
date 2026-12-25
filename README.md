@@ -1,5 +1,9 @@
 # tensorproof
 
+Checking whether a spacetime obeys the classical energy conditions is easy to get subtly wrong: read the stress-energy tensor in a frame that is not truly orthonormal and the margins move. tensorproof measures NEC, WEC, SEC and DEC at arbitrary precision, makes the frame choice explicit, and can bound the margins over a whole cell of a parameter grid.
+
+**Try it:** `pip install git+https://github.com/RakTikoo/tensorproof` (source install; a PyPI release is pending).
+
 Numerical and symbolic auditing tools for energy
 conditions in general-relativity spacetimes: given a
 metric and its stress-energy tensor, measure — at

@@ -458,6 +458,91 @@ class TestFrontend(unittest.TestCase):
         for v in res['margins'].values():
             self.assertAlmostEqual(v / rho, 1.0, places=9)
 
+    def test_minkowski_gallery_vacuum(self):
+        # Gallery entry 1: Minkowski in Cartesian
+        # coordinates -- Einstein tensor zero, all four
+        # margins zero.
+        z = mp.mpf(0)
+        res = frontend.audit_metric(
+            lambda x: [[-1, z, z, z], [z, 1, z, z],
+                       [z, z, 1, z], [z, z, z, 1]],
+            [z, z, z, z],
+            dg=lambda x: [[[z] * 4 for _ in range(4)]
+                          for _ in range(4)],
+            ddg=lambda x: [[[[z] * 4 for _ in range(4)]
+                            for _ in range(4)]
+                           for _ in range(4)])
+        self.assertEqual(res['path'], 'supplied')
+        mx = max(abs(res['G'][i][j]) for i in range(4)
+                 for j in range(4))
+        self.assertEqual(mx, 0)
+        self.assertTrue(res['typeI'])
+        for v in res['margins'].values():
+            self.assertEqual(v, 0.0)
+
+    def test_de_sitter_gallery_margins(self):
+        # Gallery entry 2: de Sitter (H = 1, static
+        # coordinates) at (0, 0.5, pi/3, 1) with
+        # analytic derivatives supplied.  The
+        # stress-energy is a vacuum-energy fluid with
+        # rho = 3/(8 pi), p = -rho, so the front end's
+        # margins must agree with spectrum's margins
+        # for that perfect fluid to within 1e-12.
+        z = mp.mpf(0)
+
+        def g(x):
+            t, r, th, ph = x
+            f = 1 - r ** 2
+            return [[-f, z, z, z], [z, 1 / f, z, z],
+                    [z, z, r ** 2, z],
+                    [z, z, z, r ** 2 * mp.sin(th) ** 2]]
+
+        def dg(x):
+            t, r, th, ph = x
+            f = 1 - r ** 2
+            d = [[[z] * 4 for _ in range(4)]
+                 for _ in range(4)]
+            d[1][0][0] = 2 * r
+            d[1][1][1] = 2 * r / f ** 2
+            d[1][2][2] = 2 * r
+            d[1][3][3] = 2 * r * mp.sin(th) ** 2
+            d[2][3][3] = (2 * r ** 2 * mp.sin(th)
+                          * mp.cos(th))
+            return d
+
+        def ddg(x):
+            t, r, th, ph = x
+            f = 1 - r ** 2
+            d2 = [[[[z] * 4 for _ in range(4)]
+                   for _ in range(4)]
+                  for _ in range(4)]
+            d2[1][1][0][0] = 2
+            d2[1][1][1][1] = (2 / f ** 2
+                              + 8 * r ** 2 / f ** 3)
+            d2[1][1][2][2] = 2
+            d2[1][1][3][3] = 2 * mp.sin(th) ** 2
+            d2[2][2][3][3] = (2 * r ** 2
+                              * (mp.cos(th) ** 2
+                                 - mp.sin(th) ** 2))
+            v = 4 * r * mp.sin(th) * mp.cos(th)
+            d2[1][2][3][3] = v
+            d2[2][1][3][3] = v
+            return d2
+
+        res = frontend.audit_metric(
+            g, [mp.mpf(0), mp.mpf('0.5'), mp.pi / 3,
+                mp.mpf(1)], dg=dg, ddg=ddg)
+        self.assertEqual(res['path'], 'supplied')
+        self.assertTrue(res['typeI'])
+        rho = 3 / (8 * mp.pi)
+        analytic = spectrum.margins_mp(
+            mp.diag([rho, -rho, -rho, -rho]))
+        self.assertTrue(analytic['typeI'])
+        for key in spectrum.EC_KEYS:
+            self.assertLess(
+                abs(res['margins'][key] - analytic[key]),
+                1e-12, key)
+
     def test_one_sided_derivatives_raise(self):
         with self.assertRaises(ValueError):
             frontend.audit_metric(_sch_g_mp, self.X_SCH,

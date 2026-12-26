@@ -10,10 +10,19 @@ jets, with a cache (the banked route cached identically).
 Run with the warp venv python.
 """
 import json
+import os
 import sys
 
-sys.path.insert(0, '/home/hatch/workspace/warp-pilot/phase987/work')
-sys.path.insert(0, '/home/hatch/workspace/warp-library')
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_RECORDS_ROOT = os.environ.get('STRESS_AUDIT_RECORDS_ROOT')
+_RESULTS_DIR = (os.path.join(_RECORDS_ROOT, 'phase987', 'results')
+                if _RECORDS_ROOT else '')
+if not _RECORDS_ROOT or not os.path.isdir(_RESULTS_DIR):
+    print('banked records are not available; this check is skipped.')
+    sys.exit(0)
+
+sys.path.insert(0, os.path.join(_RECORDS_ROOT, 'phase987', 'work'))
+sys.path.insert(0, _REPO_ROOT)
 
 from mpmath import mp  # noqa: E402
 mp.dps = 50
@@ -40,8 +49,7 @@ def read(beta, r, theta):
 
 
 partial = json.load(open(
-    '/home/hatch/workspace/warp-pilot/phase987/results/'
-    'p987_stage1_partial.json'))['windows']
+    os.path.join(_RESULTS_DIR, 'p987_stage1_partial.json')))['windows']
 
 targets = []
 targets.append(partial['thin_sec:0.1363']['cells'][0])

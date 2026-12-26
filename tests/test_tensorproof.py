@@ -1,6 +1,10 @@
 """Tests for tensorproof.  Run: python3 -m unittest
 discover -s tests -v   (from the warp-library root)."""
 
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
 
 import numpy as np
@@ -475,6 +479,55 @@ class TestFrontend(unittest.TestCase):
         self.assertFalse(res['diff_error']['within_tol'])
         self.assertIsNotNone(res['diff_warning'])
         self.assertTrue(res['typeI'])
+
+
+class TestVerificationScripts(unittest.TestCase):
+    VERIFICATION_DIR = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        'verification')
+    BANKED = ('verify_tcov_banked.py', 'verify_frame_banked.py',
+              'verify_certificate_banked.py')
+    SELF_CONTAINED = ('verify_frontend.py', 'verify_einstein_banked.py')
+
+    def _run(self, name, cwd, records_root=None):
+        env = os.environ.copy()
+        env.pop('STRESS_AUDIT_RECORDS_ROOT', None)
+        env['PYTHONUTF8'] = '1'
+        if records_root is not None:
+            env['STRESS_AUDIT_RECORDS_ROOT'] = records_root
+        return subprocess.run(
+            [sys.executable, os.path.join(self.VERIFICATION_DIR, name)],
+            cwd=cwd, env=env, capture_output=True, text=True,
+            encoding='utf-8', errors='replace', timeout=120)
+
+    def test_scripts_have_no_author_absolute_paths(self):
+        for name in sorted(os.listdir(self.VERIFICATION_DIR)):
+            if not name.endswith('.py'):
+                continue
+            with open(os.path.join(self.VERIFICATION_DIR, name),
+                      encoding='utf-8') as f:
+                self.assertNotIn('/home/hatch', f.read(), name)
+
+    def test_banked_scripts_skip_cleanly_without_records(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            for name in self.BANKED:
+                for records_root in (None,
+                                     os.path.join(cwd, 'absent-records')):
+                    res = self._run(name, cwd, records_root)
+                    self.assertEqual(res.returncode, 0,
+                                     (name, res.stderr))
+                    self.assertIn('skipped', res.stdout.lower(), name)
+                    self.assertNotIn('Traceback',
+                                     res.stdout + res.stderr)
+
+    def test_self_contained_scripts_run_outside_repo_root(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            for name in self.SELF_CONTAINED:
+                res = self._run(name, cwd)
+                self.assertEqual(res.returncode, 0,
+                                 (name, res.stderr))
+                self.assertNotIn('Traceback',
+                                 res.stdout + res.stderr)
 
 
 if __name__ == '__main__':

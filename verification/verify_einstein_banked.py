@@ -8,9 +8,10 @@ time-dependent metric vs sympy; banked max rel dev
 against the packaged code, reported next to the banked
 values.  System python3 (sympy available).
 """
+import os
 import sys
 
-sys.path.insert(0, '/home/hatch/workspace/warp-library')
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np  # noqa: E402
 from tensorproof import einstein, frames, spectrum  # noqa: E402

@@ -20,8 +20,11 @@ It contains instruments only. It makes no claim about any spacetime.
 
 ## Install
 
-From source (this is the only install route at present — the package is
-not yet on PyPI):
+```bash
+pip install tensorproof
+```
+
+From source:
 
 ```bash
 pip install git+https://github.com/RakTikoo/tensorproof

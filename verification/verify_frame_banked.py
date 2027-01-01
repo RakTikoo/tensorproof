@@ -11,11 +11,20 @@ read-only); the frames and the D3 read are the packaged
 ones.  Run with the warp venv python.
 """
 import json
+import os
 import sys
 
-sys.path.insert(0, '/home/hatch/workspace/warp-pilot/phase993/work')
-sys.path.insert(0, '/home/hatch/workspace/warp-pilot/phase987/work')
-sys.path.insert(0, '/home/hatch/workspace/warp-library')
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_RECORDS_ROOT = os.environ.get('STRESS_AUDIT_RECORDS_ROOT')
+_RESULTS_DIR = (os.path.join(_RECORDS_ROOT, 'phase998', 'results')
+                if _RECORDS_ROOT else '')
+if not _RECORDS_ROOT or not os.path.isdir(_RESULTS_DIR):
+    print('banked records are not available; this check is skipped.')
+    sys.exit(0)
+
+sys.path.insert(0, os.path.join(_RECORDS_ROOT, 'phase993', 'work'))
+sys.path.insert(0, os.path.join(_RECORDS_ROOT, 'phase987', 'work'))
+sys.path.insert(0, _REPO_ROOT)
 
 from mpmath import mp  # noqa: E402
 mp.dps = 50
@@ -51,8 +60,7 @@ D3_hyb = float(spectrum.cubic_disc_mp(
     spectrum.block_of_mp(That_hyb)))
 
 banked = json.load(open(
-    '/home/hatch/workspace/warp-pilot/phase998/results/'
-    'p998_stage0_verification.json'))['V3_island_D3']
+    os.path.join(_RESULTS_DIR, 'p998_stage0_verification.json')))['V3_island_D3']
 print('banked D3_fully_true ', banked['D3_fully_true'])
 print('repro  D3_fully_true ', D3_true,
       'diff', abs(D3_true - banked['D3_fully_true']))

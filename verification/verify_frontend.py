@@ -26,9 +26,10 @@ Checks per spacetime:
 
 System python3 is fine (no phase-tree imports).
 """
+import os
 import sys
 
-sys.path.insert(0, '/home/hatch/workspace/warp-library')
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np  # noqa: E402
 from mpmath import mp  # noqa: E402

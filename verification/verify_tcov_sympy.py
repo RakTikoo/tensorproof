@@ -5,9 +5,10 @@ in Cartesian coordinates.  Guards against an error
 shared by the whole lineage the instrument was
 transcribed from.  System python3.
 """
+import os
 import sys
 
-sys.path.insert(0, '/home/hatch/workspace/warp-library')
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np  # noqa: E402
 import sympy as sp  # noqa: E402

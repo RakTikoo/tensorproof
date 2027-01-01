@@ -13,6 +13,19 @@ reproduced identically (banked diffs still 0.0; the
 Einstein banked-form controls still 3.8e-16 / 0.0 /
 2.1e-16).
 
+Running the harness from a fresh clone: `verify_einstein_banked.py`,
+`verify_frontend.py` and `verify_tcov_sympy.py` are self-contained —
+they locate the package relative to their own file and run from any
+checkout in any directory (`python verification/verify_frontend.py`).
+The three banked-record scripts (`verify_tcov_banked.py`,
+`verify_frame_banked.py`, `verify_certificate_banked.py`) also run from
+any checkout, but also need the external research records that are not
+published with this repository. Point `STRESS_AUDIT_RECORDS_ROOT` at a
+records tree whose layout matches the original workspace (a `phaseNNN/`
+directory per phase, with `work/` and `results/` inside each). When the
+variable is unset or that tree is absent, each banked script prints one
+sentence saying the check is skipped and exits 0 instead of failing.
+
 Environment: the banked reproductions ran under the warp
 programme's interpreter (Python 3.12.3, numpy 2.5.5,
 mpmath 1.3.0); the unit suite passes identically under the

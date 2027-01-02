@@ -29,6 +29,24 @@ Three variants, in increasing strictness:
   whose radial leg was orthonormal only in an unwrapped
   metric misread wrapped points).
 
+v0.2.0 (TP-002): the v0.1.0 ``frame_mp_true`` normalised
+the tangential legs in ``g`` but never orthogonalised
+them against the radial leg or each other in ``g``, so
+for a general metric its legs were not mutually
+orthonormal (measured defect 0.3536 on the audit's
+cross-term construction) -- and the front end computed
+the defect without gating on it.  The construction is
+now metric Gram-Schmidt over the spatial block, with
+conditioning checks on every orthogonalisation step,
+and it REFUSES (raises :class:`FrameError`) rather than
+returning an unsafe frame: a leg whose surviving norm
+is a tiny fraction of its seed's norm, a non-positive
+or cancellation-swamped lapse, or a finished frame
+whose own orthonormality defect exceeds the gate all
+raise.  ``frame_mp_true_checked`` returns the frame
+plus its diagnostics; the front end converts a
+FrameError into a FRAME_INVALID result with no margins.
+
 The tangential legs are built from the fixed seed direction
 (1, 0, 0) projected orthogonal to ``n`` (falling back to
 (0, 1, 0) / (0, 0, 1) near the seed axis), then
@@ -40,7 +58,20 @@ metric this choice is a convention; frame-invariant reads
 
 import numpy as np
 
-__all__ = ['frame_true', 'frame_mp_metric', 'frame_mp_true']
+__all__ = ['frame_true', 'frame_mp_metric', 'frame_mp_true',
+           'frame_mp_true_checked', 'check_frame_mp',
+           'FrameError']
+
+
+class FrameError(ValueError):
+    """A g-orthonormal frame could not be constructed
+    safely: the metric's spatial block is degenerate,
+    indefinite or too ill-conditioned for the
+    Gram-Schmidt construction at the working precision,
+    the lapse is non-positive or cancellation-swamped,
+    or the finished frame fails its own orthonormality
+    check.  Raised instead of returning a frame whose
+    legs are not mutually orthonormal in g (TP-002)."""
 
 
 def frame_true(g0, n):
@@ -131,48 +162,124 @@ def check_frame_mp(F, g, mp):
 
 
 def frame_mp_true(g, n):
-    """The fully g-orthonormal adapted frame in mpmath
-    (phase 993's ``_frame_mp_true``): every leg, tangential
-    included, is normalised with the spatial metric
-    ``gamma`` of ``g`` itself.  ``g`` is a 4x4 mp matrix,
-    ``n`` a list of 3 mpf.  Returns the 4x4 mp frame."""
+    """The fully g-orthonormal adapted frame in mpmath:
+    every leg, tangential included, is orthonormalised
+    in the metric ``g`` itself (metric Gram-Schmidt,
+    v0.2.0 -- see the module docstring and TP-002).
+    ``g`` is a 4x4 mp matrix, ``n`` a list of 3 mpf.
+    Returns the 4x4 mp frame.  Raises FrameError when
+    the construction is unsafe at the working precision
+    (v0.1.0 silently returned non-orthonormal legs for
+    a general metric)."""
+    F, _info = frame_mp_true_checked(g, n)
+    return F
+
+
+def frame_mp_true_checked(g, n, cond_tol=None,
+                          frame_tol=None):
+    """frame_mp_true with diagnostics: returns
+    (F, info) with info = {'frame_error', 'leg_ratios',
+    'alpha2', 'status': 'OK'}, or raises FrameError.
+    ``leg_ratios`` are the Gram-Schmidt conditioning
+    ratios: each leg's surviving squared norm as a
+    fraction of its seed's squared norm -- a leg that
+    survives only by cancellation (ratio at or below
+    ``cond_tol``, default 10**(-dps/3)) makes the
+    construction unsafe.  The finished frame is
+    verified against ``frame_tol`` (default
+    10**(-dps/2)) with check_frame_mp before it is
+    returned."""
     from mpmath import mp
+    if cond_tol is None:
+        cond_tol = mp.mpf(10) ** (-(mp.dps // 3))
+    if frame_tol is None:
+        frame_tol = mp.mpf(10) ** (-(mp.dps // 2))
     gamma = [[g[i + 1, j + 1] for j in range(3)]
              for i in range(3)]
     beta_cov = [g[0, i + 1] for i in range(3)]
 
-    def gnorm(v):
-        return mp.sqrt(sum(v[i] * gamma[i][j] * v[j]
-                           for i in range(3)
-                           for j in range(3)))
+    def gdot(u, v):
+        return sum(u[i] * gamma[i][j] * v[j]
+                   for i in range(3) for j in range(3))
 
     def ginv_apply(v):
         gm = mp.matrix(3, 3)
         for i in range(3):
             for j in range(3):
                 gm[i, j] = gamma[i][j]
-        gi = gm ** -1
+        try:
+            gi = gm ** -1
+        except Exception as exc:
+            raise FrameError(
+                'spatial metric block is not invertible: '
+                f'{exc}') from exc
         return [sum(gi[i, j] * v[j] for j in range(3))
                 for i in range(3)]
 
     beta_up = ginv_apply(beta_cov)
     alpha2 = -g[0, 0] + sum(beta_cov[i] * beta_up[i]
                             for i in range(3))
+    scale_a = abs(g[0, 0]) + sum(
+        abs(beta_cov[i] * beta_up[i]) for i in range(3))
+    if alpha2 <= 0:
+        raise FrameError(
+            f'lapse squared is not positive: {alpha2}')
+    if alpha2 <= scale_a * frame_tol:
+        raise FrameError(
+            'lapse squared is positive but '
+            'cancellation-swamped at the working '
+            f'precision: alpha2={alpha2} against a '
+            f'cancellation scale of {scale_a} '
+            '(the timelike leg is approaching null as '
+            'far as this construction can tell)')
     alpha = mp.sqrt(alpha2)
+    eins, eout = _tangential_mp(n)
+    seeds = [list(n), list(eins), list(eout)]
+    basis = []   # (u_j, gdot(u_j, u_j))
+    ratios = []
+    for s in seeds:
+        seed_norm = gdot(s, s)
+        if seed_norm <= 0:
+            raise FrameError(
+                'a frame seed direction is not spacelike '
+                f'in g (squared norm {seed_norm}): the '
+                'spatial block is indefinite or the '
+                'direction is null in g -- an isotropic '
+                'pivot cannot be normalised')
+        u = list(s)
+        for uj, qj in basis:
+            coef = gdot(u, uj) / qj
+            u = [u[i] - coef * uj[i] for i in range(3)]
+        q = gdot(u, u)
+        ratio = q / seed_norm if seed_norm else mp.mpf(0)
+        if q <= 0 or ratio <= cond_tol:
+            raise FrameError(
+                'Gram-Schmidt leg is degenerate or '
+                'ill-conditioned: surviving squared norm '
+                f'{q} from seed norm {seed_norm} '
+                f'(ratio {ratio} <= cond_tol {cond_tol}) '
+                '-- the spatial legs are nearly parallel '
+                'in g or the spatial block is nearly '
+                'singular')
+        basis.append((u, q))
+        ratios.append(ratio)
     F = mp.zeros(4, 4)
     F[0, 0] = 1 / alpha
     for i in range(3):
         F[i + 1, 0] = -beta_up[i] / alpha
-    sq = gnorm(n)
-    for i in range(3):
-        F[i + 1, 1] = n[i] / sq
-    eins, eout = _tangential_mp(n)
-    s2 = gnorm(eins)
-    s3 = gnorm(eout)
-    for i in range(3):
-        F[i + 1, 2] = eins[i] / s2
-        F[i + 1, 3] = eout[i] / s3
-    return F
+    for a, (u, q) in enumerate(basis):
+        sq = mp.sqrt(q)
+        for i in range(3):
+            F[i + 1, a + 1] = u[i] / sq
+    fe = check_frame_mp(F, g, mp)
+    if fe > frame_tol:
+        raise FrameError(
+            'constructed frame fails its own '
+            f'orthonormality check: defect {fe} > gate '
+            f'{frame_tol}')
+    info = {'frame_error': fe, 'leg_ratios': ratios,
+            'alpha2': alpha2, 'status': 'OK'}
+    return F, info
 
 
 def _tangential_mp(n):

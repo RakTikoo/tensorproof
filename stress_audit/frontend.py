@@ -572,6 +572,10 @@ def audit_metric(g, x, n=(1, 0, 0), dg=None, ddg=None,
     v0.2.0 -- v0.1.0 returned floats, which destroyed
     the sign of margins below ~1e-308, TP-001; or None
     when not Type I, with ``reason`` then set),
+    ``frame_status`` ('OK' or 'FRAME_INVALID' -- on
+    FRAME_INVALID the frame construction was unsafe,
+    ``frame_error`` is None, ``frame_note`` says why,
+    and no margins are returned: TP-002),
     ``D3n``, ``s``, ``vac``, ``frame_error`` (the
     frame's exact orthonormality defect, mpf), ``path``
     ('supplied' or 'differenced'), ``derivatives_status``
@@ -658,9 +662,32 @@ def audit_metric(g, x, n=(1, 0, 0), dg=None, ddg=None,
     T = [[G[i][j] / (8 * mp.pi) for j in range(4)]
          for i in range(4)]
     Tm = _mp_matrix(T)
-    F = frames.frame_mp_true(
-        gm, [mp.mpf(v) for v in n])
-    frame_error = frames.check_frame_mp(F, gm, mp)
+    # Frame gate (TP-002): the frame is constructed by
+    # the checked route -- metric Gram-Schmidt with
+    # conditioning checks and a self-verification.  If
+    # the construction is unsafe, the audit returns
+    # FRAME_INVALID with NO margins: a frame whose legs
+    # are not orthonormal in g makes every downstream
+    # margin meaningless, and v0.1.0 computed the defect
+    # without gating on it.
+    try:
+        F, finfo = frames.frame_mp_true_checked(
+            gm, [mp.mpf(v) for v in n])
+    except frames.FrameError as exc:
+        return {'x': [float(v) for v in x0],
+                'path': path,
+                'derivatives_status': derivatives_status,
+                'G': G, 'T': T, 'That': None,
+                'typeI': False,
+                'margins': None, 'min_margin': None,
+                'reason': 'frame_invalid',
+                'frame_status': 'FRAME_INVALID',
+                'frame_error': None,
+                'frame_note': str(exc),
+                'D3n': None, 's': None, 'vac': None,
+                'diff_error': diff_error,
+                'diff_warning': diff_warning}
+    frame_error = finfo['frame_error']
     That = F.T * Tm * F
     That = (That + That.T) / 2
     mg = spectrum.margins_mp(That)
@@ -681,6 +708,9 @@ def audit_metric(g, x, n=(1, 0, 0), dg=None, ddg=None,
             'typeI': bool(mg.get('typeI')),
             'margins': margins, 'min_margin': min_margin,
             'reason': reason,
+            'frame_status': 'OK',
+            'frame_error': frame_error,
+            'frame_note': None,
             'D3n': float(d3n), 's': float(s), 'vac': vac,
             'frame_error': frame_error,
             'diff_error': diff_error,

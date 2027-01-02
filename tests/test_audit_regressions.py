@@ -352,3 +352,143 @@ class TestTP001Precision(unittest.TestCase):
 
     def tearDown(self):
         mp.dps = 50
+
+
+# ------------------------------------------------------
+# TP-002 -- the true frame must be orthonormal in g
+# for a GENERAL metric, and unsafe constructions must
+# refuse.  The auditor's construction: spatial block
+# gamma = [[2,1,0],[1,1,0],[0,0,1]] (the in-plane
+# block of [[2,1],[1,1]]), lapse 1, no shift, n along
+# x.  v0.1.0's frame_mp_true normalised the tangential
+# legs in g but never orthogonalised them against the
+# radial leg in g: measured defect 0.3535533905932737...
+# (= 0.5/sqrt(2)) in F^T g F, and audit_metric computed
+# that defect without gating on it.  v0.2.0 builds the
+# frame by metric Gram-Schmidt with conditioning
+# checks: this construction must come back orthonormal
+# to working precision, and degenerate / indefinite /
+# nearly-parallel constructions must raise FrameError
+# (frontend: FRAME_INVALID, no margins).
+# ------------------------------------------------------
+
+def _gamma_metric():
+    mp.dps = 50
+    g = mp.matrix(4, 4)
+    g[0, 0] = -1
+    g[1, 1] = 2
+    g[1, 2] = 1
+    g[2, 1] = 1
+    g[2, 2] = 1
+    g[3, 3] = 1
+    return g
+
+
+class TestTP002Frames(unittest.TestCase):
+
+    def test_tp002_cross_term_frame_orthonormal(self):
+        from stress_audit import frames
+        g = _gamma_metric()
+        n = [mp.mpf(1), mp.mpf(0), mp.mpf(0)]
+        F, info = frames.frame_mp_true_checked(g, n)
+        self.assertEqual(info['status'], 'OK')
+        self.assertLess(info['frame_error'],
+                        mp.mpf('1e-40'))
+        self.assertLess(
+            frames.check_frame_mp(F, g, mp),
+            mp.mpf('1e-40'))
+
+    def test_tp002_nearly_parallel_legs_refused(self):
+        # gamma = [[1, c], [c, 1]] in-plane with
+        # c = 1 - 1e-30: eigenvalues 2 and 2e-30 -- the
+        # tangential seed survives Gram-Schmidt only by
+        # cancellation (ratio ~2e-30)
+        from stress_audit import frames
+        mp.dps = 50
+        c = 1 - mp.mpf('1e-30')
+        g = mp.matrix(4, 4)
+        g[0, 0] = -1
+        g[1, 1] = 1
+        g[1, 2] = c
+        g[2, 1] = c
+        g[2, 2] = 1
+        g[3, 3] = 1
+        n = [mp.mpf(0), mp.mpf(1), mp.mpf(0)]
+        with self.assertRaises(frames.FrameError):
+            frames.frame_mp_true_checked(g, n)
+
+    def test_tp002_singular_spatial_block_refused(self):
+        from stress_audit import frames
+        mp.dps = 50
+        g = mp.diag([mp.mpf(-1), mp.mpf(1), mp.mpf(1),
+                     mp.mpf(0)])
+        n = [mp.mpf(0), mp.mpf(0), mp.mpf(1)]
+        with self.assertRaises(frames.FrameError):
+            frames.frame_mp_true_checked(g, n)
+
+    def test_tp002_indefinite_spatial_block_refused(self):
+        # an isotropic (null-in-g) pivot: the seed along
+        # the flipped-sign direction has negative
+        # squared norm -- never normalised silently
+        from stress_audit import frames
+        mp.dps = 50
+        g = mp.diag([mp.mpf(-1), mp.mpf(1), mp.mpf(-1),
+                     mp.mpf(1)])
+        n = [mp.mpf(0), mp.mpf(1), mp.mpf(0)]
+        with self.assertRaises(frames.FrameError):
+            frames.frame_mp_true_checked(g, n)
+
+    def test_tp002_frontend_gates_on_frame(self):
+        # the nearly-parallel metric through the front
+        # end (constant metric, supplied zero
+        # derivatives): FRAME_INVALID and no margins,
+        # never an ordinary verdict
+        mp.dps = 50
+        c = 1 - mp.mpf('1e-30')
+
+        def gfun(x):
+            return [[-1, 0, 0, 0], [0, 1, c, 0],
+                    [0, c, 1, 0], [0, 0, 0, 1]]
+
+        def zero3(x):
+            return [[[0] * 4 for _ in range(4)]
+                    for _ in range(4)]
+
+        def zero4(x):
+            return [[[[0] * 4 for _ in range(4)]
+                     for _ in range(4)] for _ in range(4)]
+
+        res = frontend.audit_metric(
+            gfun, [0, 0, 0, 0], n=(0, 1, 0),
+            dg=zero3, ddg=zero4)
+        self.assertEqual(res['frame_status'],
+                         'FRAME_INVALID')
+        self.assertIsNone(res['margins'])
+        self.assertIsNone(res['min_margin'])
+        self.assertIsNone(res['frame_error'])
+        self.assertEqual(res['reason'], 'frame_invalid')
+
+    def test_tp002_frontend_cross_term_frame_ok(self):
+        # the auditor's cross-term metric through the
+        # front end: the frame gate passes and the
+        # defect is at working precision
+        mp.dps = 50
+
+        def gfun(x):
+            return [[-1, 0, 0, 0], [0, 2, 1, 0],
+                    [0, 1, 1, 0], [0, 0, 0, 1]]
+
+        def zero3(x):
+            return [[[0] * 4 for _ in range(4)]
+                    for _ in range(4)]
+
+        def zero4(x):
+            return [[[[0] * 4 for _ in range(4)]
+                     for _ in range(4)] for _ in range(4)]
+
+        res = frontend.audit_metric(
+            gfun, [0, 0, 0, 0], n=(1, 0, 0),
+            dg=zero3, ddg=zero4)
+        self.assertEqual(res['frame_status'], 'OK')
+        self.assertLess(res['frame_error'],
+                        mp.mpf('1e-40'))

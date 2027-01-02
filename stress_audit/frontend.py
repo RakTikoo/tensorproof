@@ -568,8 +568,10 @@ def audit_metric(g, x, n=(1, 0, 0), dg=None, ddg=None,
 
     Returns a dict: ``G`` and ``T`` (nested lists of
     mpf), ``That`` (mp matrix, T in the true frame),
-    ``typeI``, ``margins`` / ``min_margin`` (floats, or
-    None when not Type I, with ``reason`` then set),
+    ``typeI``, ``margins`` / ``min_margin`` (mpf since
+    v0.2.0 -- v0.1.0 returned floats, which destroyed
+    the sign of margins below ~1e-308, TP-001; or None
+    when not Type I, with ``reason`` then set),
     ``D3n``, ``s``, ``vac``, ``frame_error`` (the
     frame's exact orthonormality defect, mpf), ``path``
     ('supplied' or 'differenced'), ``derivatives_status``
@@ -664,9 +666,9 @@ def audit_metric(g, x, n=(1, 0, 0), dg=None, ddg=None,
     mg = spectrum.margins_mp(That)
     d3n, s, vac = spectrum.d3n_mp(That)
     if mg.get('typeI'):
-        margins = {kk: float(mg[kk])
+        margins = {kk: mg[kk]
                    for kk in spectrum.EC_KEYS}
-        min_margin = float(min(margins.values()))
+        min_margin = min(margins.values())
         reason = None
     else:
         margins = None

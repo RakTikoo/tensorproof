@@ -112,10 +112,17 @@ class TestSpectrum(unittest.TestCase):
         That = mp.diag([rho, p, p, p])
         mg = spectrum.margins_mp(That)
         self.assertTrue(mg['typeI'])
-        self.assertAlmostEqual(mg['nec'], 0.6, places=40)
-        self.assertAlmostEqual(mg['wec'], 0.5, places=40)
-        self.assertAlmostEqual(mg['sec'], 0.6, places=40)
-        self.assertAlmostEqual(mg['dec'], 0.4, places=40)
+        # v0.2.0: margins are mpf (TP-001), so compare
+        # against mpf literals -- the float literal 0.6
+        # itself differs from 0.6 by 2.2e-17
+        self.assertAlmostEqual(mg['nec'], mp.mpf('0.6'),
+                               places=40)
+        self.assertAlmostEqual(mg['wec'], mp.mpf('0.5'),
+                               places=40)
+        self.assertAlmostEqual(mg['sec'], mp.mpf('0.6'),
+                               places=40)
+        self.assertAlmostEqual(mg['dec'], mp.mpf('0.4'),
+                               places=40)
 
     def test_perfect_fluid_f64_matches_mp(self):
         That = np.diag([0.5, 0.1, 0.1, 0.1])

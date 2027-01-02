@@ -19,6 +19,16 @@ A margin >= 0 means the corresponding energy condition
 holds at the point; the minimum margin over the four is the
 point's deciding distance from violation.
 
+Precision contract (v0.2.0, TP-001): margins_mp returns
+mpmath values END TO END -- rho, p_all and the four
+margins are mpf, never float.  v0.1.0 converted them to
+float64 at return, which destroyed the sign of any
+margin below ~1e-308 (a true NEC margin of -1e-4000
+came back as exactly 0.0, indistinguishable from a
+passing zero).  The only sanctioned float boundary is
+margins_to_floats(), an explicit lossy presentation
+helper; nothing on the audit path uses it.
+
 Provenance: the mpmath read is phase 906's
 ``margins_mp_from_that`` (the programme's validated spectral
 formulas); the strict eigenvalue classifier is phase 993's
@@ -37,6 +47,7 @@ are three distinct reals.
 import numpy as np
 
 __all__ = ['margins_mp', 'classify_mp', 'margins_f64',
+           'margins_to_floats',
            'block_of_mp', 'cubic_disc_mp', 'd3n_mp',
            'EC_KEYS']
 
@@ -46,9 +57,12 @@ EC_KEYS = ('nec', 'wec', 'sec', 'dec')
 def margins_mp(That_mp):
     """EC margins in mpmath from an mp That (4x4 mp matrix).
     Returns a dict with typeI flag; when Type I, also rho,
-    p_all and the four margins as floats.  When not Type I,
-    a 'reason' ('complex_pair' or 'no_unique_timelike')
-    and im_over_scale.  Provenance: p906_lib."""
+    p_all and the four margins AS MPF (v0.2.0: v0.1.0
+    returned floats, destroying sub-float64 signs --
+    TP-001; use margins_to_floats only at a presentation
+    boundary).  When not Type I, a 'reason'
+    ('complex_pair' or 'no_unique_timelike') and
+    im_over_scale.  Provenance: p906_lib."""
     from mpmath import mp
     M = mp.matrix(4, 4)
     for i in range(4):
@@ -81,11 +95,31 @@ def margins_mp(That_mp):
     wec = min(rho, nec)
     sec = min(nec, rho + sum(ps))
     dec = min(rho, rho - max(abs(p) for p in ps))
-    return {'typeI': True, 'rho': float(rho),
-            'p_all': [float(p) for p in ps],
-            'nec': float(nec), 'wec': float(wec),
-            'sec': float(sec), 'dec': float(dec),
+    return {'typeI': True, 'rho': rho,
+            'p_all': list(ps),
+            'nec': nec, 'wec': wec,
+            'sec': sec, 'dec': dec,
             'im_over_scale': float(im_max / scale)}
+
+
+def margins_to_floats(res):
+    """LOSSY presentation helper (v0.2.0, TP-001): a copy
+    of a margins_mp result with rho, p_all, the four
+    margins and (if present) min_margin converted to
+    float64.  This conversion DESTROYS information:
+    magnitudes below ~1e-308 collapse to +-0.0 and their
+    sign is lost, so a violating margin can become a
+    passing-looking zero.  Use only where a float is
+    genuinely required for display or interchange, never
+    for a decision."""
+    out = dict(res)
+    for key in ('rho', 'nec', 'wec', 'sec', 'dec',
+                'min_margin'):
+        if key in out and out[key] is not None:
+            out[key] = float(out[key])
+    if 'p_all' in out and out['p_all'] is not None:
+        out['p_all'] = [float(p) for p in out['p_all']]
+    return out
 
 
 def classify_mp(That_mp):

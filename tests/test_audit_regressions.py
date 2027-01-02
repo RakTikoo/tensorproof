@@ -260,3 +260,95 @@ class TestTP003CertificateSemantics(unittest.TestCase):
         self.assertEqual(cert['legs']['m']['status'],
                          'INDETERMINATE')
         self.assertEqual(cert['status'], 'INDETERMINATE')
+
+
+# ------------------------------------------------------
+# TP-001 -- margins must stay in mpmath end to end.
+# The auditor's construction: a Type-I tensor whose
+# true NEC margin is -1e-4000 (That = diag(1,
+# -1-1e-4000, 0, 0), i.e. rho = 1, p1 = -1-1e-4000).
+# At dps 50 the eigen-solve
+# itself cannot resolve 1e-4000 against 1, so the test
+# runs at dps 4100, where mpmath resolves it exactly;
+# v0.1.0 then destroyed the sign at the return boundary
+# by converting to float64 (float(-1e-4000) == 0.0).
+# v0.2.0 must return the mpf values with signs intact,
+# through margins_mp, through serialisation, and
+# through downstream aggregation; the ONLY place the
+# value may collapse to 0.0 is the explicitly lossy
+# margins_to_floats presentation helper.
+# ------------------------------------------------------
+
+class TestTP001Precision(unittest.TestCase):
+
+    def _that(self, margin_sign):
+        # That = diag(rho, p1, 0, 0) with rho = 1 and
+        # p1 = -1 + margin, so the NEC margin rho + p1
+        # is exactly margin = margin_sign * 1e-4000.
+        mp.dps = 4100
+        margin = mp.mpf('1e-4000') * margin_sign
+        That = mp.matrix(4, 4)
+        That[0, 0] = 1
+        That[1, 1] = -1 + margin
+        return That
+
+    def test_tp001_subfloat_margin_sign_preserved(self):
+        from stress_audit import spectrum
+        mg = spectrum.margins_mp(self._that(-1))
+        self.assertTrue(mg['typeI'])
+        for k in spectrum.EC_KEYS:
+            self.assertIsInstance(mg[k], mp.mpf)
+            # the iterative eigensolver carries working-
+            # precision roundoff (~1e-4100 absolute at
+            # dps 4100); the margin must match the true
+            # -1e-4000 to well beyond float64's reach,
+            # with its sign intact
+            self.assertLess(
+                abs(mg[k] - mp.mpf('-1e-4000')),
+                mp.mpf('1e-4080'))
+            self.assertLess(mg[k], 0)
+        self.assertIsInstance(mg['rho'], mp.mpf)
+        self.assertIsInstance(mg['p_all'][0], mp.mpf)
+
+    def test_tp001_positive_subfloat_margin(self):
+        from stress_audit import spectrum
+        mg = spectrum.margins_mp(self._that(+1))
+        self.assertLess(
+            abs(mg['nec'] - mp.mpf('1e-4000')),
+            mp.mpf('1e-4080'))
+        self.assertGreater(mg['nec'], 0)
+
+    def test_tp001_serialisation_round_trip(self):
+        from stress_audit import spectrum
+        mg = spectrum.margins_mp(self._that(-1))
+        for k in spectrum.EC_KEYS:
+            back = mp.mpf(mp.nstr(mg[k], 4105))
+            self.assertEqual(back, mg[k])
+            self.assertLess(back, 0)
+
+    def test_tp001_downstream_aggregation_keeps_sign(self):
+        from stress_audit import spectrum
+        mgs = [spectrum.margins_mp(self._that(-1)),
+               spectrum.margins_mp(self._that(+1))]
+        worst = min(min(mg[k] for k in spectrum.EC_KEYS)
+                    for mg in mgs)
+        self.assertLess(
+            abs(worst - mp.mpf('-1e-4000')),
+            mp.mpf('1e-4080'))
+        self.assertLess(worst, 0)
+
+    def test_tp001_lossy_helper_is_the_only_float_loss(self):
+        from stress_audit import spectrum
+        mg = spectrum.margins_mp(self._that(-1))
+        fl = spectrum.margins_to_floats(mg)
+        # the helper is honestly lossy: the value dies
+        # there, and only there
+        self.assertEqual(fl['nec'], 0.0)
+        self.assertIsInstance(fl['nec'], float)
+        # the source result is untouched
+        self.assertLess(
+            abs(mg['nec'] - mp.mpf('-1e-4000')),
+            mp.mpf('1e-4080'))
+
+    def tearDown(self):
+        mp.dps = 50

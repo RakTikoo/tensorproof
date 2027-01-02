@@ -308,8 +308,10 @@ def point_read_mp(profiles, beta, r, theta,
     the point is r*(cos theta, sin theta, 0) (theta from
     the +x shift axis; any azimuth about x is equivalent
     by axisymmetry).  Returns {typeI, min_margin,
-    margins, D3n, s, vac}.  frame='true' (default) reads
-    in the fully g-orthonormal frame of frames.py;
+    margins, D3n, s, vac} with min_margin / margins as
+    mpf since v0.2.0 (TP-001; v0.1.0 floated them).
+    frame='true' (default) reads in the fully
+    g-orthonormal frame of frames.py;
     frame='radial' reproduces the 987 banked form.
     Set mp.dps before calling (deciding reads: 50)."""
     pt = [float(r) * np.cos(theta),
@@ -327,9 +329,9 @@ def point_read_mp(profiles, beta, r, theta,
     mg = _spectrum.margins_mp(That)
     d3n, s, vac = _spectrum.d3n_mp(That)
     if mg.get('typeI'):
-        margins = {kk: float(mg[kk])
+        margins = {kk: mg[kk]
                    for kk in _spectrum.EC_KEYS}
-        min_margin = float(min(margins.values()))
+        min_margin = min(margins.values())
     else:
         margins = None
         min_margin = None

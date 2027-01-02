@@ -1,0 +1,161 @@
+"""Audit regression tests: the exact constructions
+from the external adversarial audit of v0.1.0 (see
+AUDIT_v0.1.0.md and REPAIR_SCOPE_v0.2.md), kept
+verbatim in construction, with the pass bars the
+repair scope set for v0.2.0.  These tests must never
+be weakened: if a construction here starts passing
+for the wrong reason, that is a finding, not a fix.
+
+Run: python3 -m unittest discover -s tests -v
+"""
+
+import unittest
+
+from mpmath import mp
+
+from stress_audit import frontend, spectrum
+
+
+def _aliasing_metric(delta, amplitude):
+    """The TP-005 adversarial metric: Minkowski plus a
+    g_tt perturbation oscillating with period ``delta``
+    in t, amplitude ``amplitude``.  Every dyadic sample
+    point of the v0.1.0 ladder lands on a whole number
+    of periods, so the perturbation is invisible to it.
+    True d2 g_tt/dt2 at the origin is
+    amplitude * (2 pi / delta)^2."""
+    def g(x):
+        t = x[0]
+        pert = amplitude * (1 - mp.cos(2 * mp.pi * t
+                                       / delta))
+        return [[-1 + pert, 0, 0, 0],
+                [0, 1, 0, 0],
+                [0, 0, 1, 0],
+                [0, 0, 0, 1]]
+    return g
+
+
+class TestTP005Aliasing(unittest.TestCase):
+    """TP-005: the differencing error estimator must
+    never report a small confident error on a metric
+    whose variation hides between the dyadic ladder's
+    sample points.  Pass bar (scope): the result is
+    marked 'unresolved', OR the reported uncertainty
+    covers the true error.  A small confident estimate
+    is a FAIL."""
+
+    def _run_cell(self, dps, h0, delta):
+        mp.dps = dps
+        amplitude = mp.mpf('1e-40')
+        delta = mp.mpf(delta)
+        g = _aliasing_metric(delta, amplitude)
+        dg, d2, errs = frontend.metric_derivatives(
+            g, [0, 0, 0, 0], dps=dps, h0=h0)
+        true_d2 = amplitude * (2 * mp.pi / delta) ** 2
+        got = d2[0][0][0][0]
+        true_err = abs(got - true_d2)
+        return errs, true_err
+
+    def _assert_not_confidently_wrong(self, errs,
+                                      true_err):
+        if errs['error_status'] == 'unresolved':
+            return
+        self.assertGreaterEqual(
+            errs['d2'], true_err,
+            'estimator reported a small confident error '
+            'on an aliasing metric: status=%s '
+            'estimate=%s true error=%s'
+            % (errs['error_status'],
+               mp.nstr(errs['d2'], 3),
+               mp.nstr(true_err, 3)))
+
+    def test_tp005a_dyadic_aliasing(self):
+        # Verbatim construction: delta = 0.05 / 2^23,
+        # amplitude 1e-40, dps 50, h0 0.05.  On v0.1.0
+        # this returned d2 = 0.0 with a reported error
+        # of 1.37e-46 against a true value of 1.11e-22.
+        errs, true_err = self._run_cell(
+            50, '0.05', mp.mpf('0.05') / 2 ** 23)
+        self.assertGreater(true_err, mp.mpf('1e-23'))
+        self._assert_not_confidently_wrong(errs,
+                                           true_err)
+
+    def test_tp005b_grid_dps30_h0_01(self):
+        # Grid cell: dps 30, h0 0.1, delta rebuilt from
+        # h0 (0.1 / 2^23).  v0.1.0: R ~ 1.1e4.
+        errs, true_err = self._run_cell(
+            30, '0.1', mp.mpf('0.1') / 2 ** 23)
+        self.assertGreater(true_err, mp.mpf('1e-24'))
+        self._assert_not_confidently_wrong(errs,
+                                           true_err)
+
+    def test_tp005b_grid_dps50_h0_001_fixed_delta(self):
+        # Grid cell: dps 50, h0 0.01, delta kept at
+        # 0.05 / 2^23 (alignment broken in the primary
+        # ladder's favour, yet v0.1.0 still failed:
+        # R ~ 8.7e13).
+        errs, true_err = self._run_cell(
+            50, '0.01', mp.mpf('0.05') / 2 ** 23)
+        self.assertGreater(true_err, mp.mpf('1e-23'))
+        self._assert_not_confidently_wrong(errs,
+                                           true_err)
+
+    def test_tp005_sanity_polynomial_stable(self):
+        # A polynomial metric is differenced essentially
+        # exactly; the cross-check must NOT raise a
+        # false unresolved on it, and the status must be
+        # the agreement label 'heuristic' (never a
+        # bound-flavoured word).
+        mp.dps = 50
+
+        def g(x):
+            t, r, th, ph = x
+            return [[-1 - t * t / 10 - r * r / 20,
+                     0, 0, 0],
+                    [0, 1 + t * r / 30, 0, 0],
+                    [0, 0, 1 + r * r, 0],
+                    [0, 0, 0, 1 + th * th]]
+        dg, d2, errs = frontend.metric_derivatives(
+            g, [mp.mpf('0.4'), mp.mpf('0.9'),
+                mp.mpf('0.3'), mp.mpf('0.2')], dps=50)
+        self.assertEqual(errs['error_status'],
+                         'heuristic')
+        # analytic: d2 g_tt/dt2 = -1/5, dg_tt/dr = -r/10
+        self.assertLess(
+            abs(d2[0][0][0][0] - mp.mpf('-0.2')),
+            mp.mpf('1e-30'))
+        self.assertLess(
+            abs(dg[1][0][0] - mp.mpf('-0.09')),
+            mp.mpf('1e-30'))
+        self.assertLess(errs['d2'], mp.mpf('1e-25'))
+
+
+class TestTP005FrontendStatus(unittest.TestCase):
+    """TP-005 propagation: audit_metric must surface
+    the differencing status; an unresolved cross-check
+    makes the read INDETERMINATE with a warning, never
+    a quiet pass."""
+
+    def test_aliasing_metric_is_indeterminate(self):
+        mp.dps = 50
+        delta = mp.mpf('0.05') / 2 ** 23
+        g = _aliasing_metric(delta, mp.mpf('1e-40'))
+        res = frontend.audit_metric(
+            g, [0, 0, 0, 0], dps=50, h0=mp.mpf('0.05'))
+        if res['diff_error']['error_status'] \
+                == 'unresolved':
+            self.assertEqual(res['derivatives_status'],
+                             'INDETERMINATE')
+            self.assertIsNotNone(res['diff_warning'])
+            self.assertFalse(
+                res['diff_error']['within_tol'])
+        else:
+            # The only other acceptable outcome: the
+            # reported estimate covers the scale of the
+            # hidden derivative (1.11e-22).
+            self.assertGreaterEqual(
+                res['diff_error']['d2'], 1e-23)
+
+
+if __name__ == '__main__':
+    unittest.main()

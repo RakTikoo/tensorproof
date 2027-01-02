@@ -336,6 +336,7 @@ def point_read_mp(profiles, beta, r, theta,
         margins = None
         min_margin = None
     return {'typeI': bool(mg.get('typeI')),
+            'classification': mg.get('classification'),
             'min_margin': min_margin,
             'margins': margins,
             'D3n': float(d3n),

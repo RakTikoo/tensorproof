@@ -492,3 +492,207 @@ class TestTP002Frames(unittest.TestCase):
         self.assertEqual(res['frame_status'], 'OK')
         self.assertLess(res['frame_error'],
                         mp.mpf('1e-40'))
+
+
+# ------------------------------------------------------
+# TP-004 -- classification must not flip under a boost,
+# and undecidable must not look like non-Type-I.
+# Construction (the auditor's TP-004A): the rest tensor
+# That0 = diag(4, 1, 2, 3) (rho = 4, p = (1, 2, 3);
+# exact margins NEC 5, WEC 4, SEC 5, DEC 1 -- SEC is
+# the min slack across the SEC inequalities, not
+# rho + sum p = 10) boosted along x by rapidity y,
+# That' = Lambda That0 Lambda^T.  The eigenvalues are
+# boost-invariant, but mp.eig's Euclidean-normalised
+# timelike eigenvector has eta-norm ~ -2 exp(-2y),
+# which v0.1.0's fixed tolerance (scale * 1e-30,
+# = 4e-30 here) read as "no timelike eigenvector" from
+# y ~ 35: typeI flipped to False at y = 40 with exact
+# eigenvalues and zero imaginary parts throughout
+# (diagnosed in the repair build at dps 80, the
+# audit's diagnostic precision; see AUDIT_v0.1.0.md).
+# v0.2.0 decides the eta-norm's SIGN against the norm
+# sum's own rounding scale, guards the spectrum's
+# reality with a sqrt(eps) * entry-scale band, and
+# cross-checks every decisive classification at
+# dps + 50: at dps 80, y <= 40 returns the exact
+# margins and y = 60 is INDETERMINATE; at dps 30/50
+# the family is exact where the precision supports it
+# and INDETERMINATE where it does not -- never a
+# decisive wrong answer, never a bare False.
+# TP-004B: eigenvalue degeneracy sweep -- a spatial
+# eigenvalue approaching the timelike one with gap
+# eps -> 0 must not disturb the classification.
+# ------------------------------------------------------
+
+def _boosted_that(y):
+    ch = mp.cosh(y)
+    sh = mp.sinh(y)
+    L = mp.matrix([[ch, sh, 0, 0], [sh, ch, 0, 0],
+                   [0, 0, 1, 0], [0, 0, 0, 1]])
+    T0 = mp.diag([mp.mpf(4), mp.mpf(1), mp.mpf(2),
+                  mp.mpf(3)])
+    return L * T0 * L.T
+
+
+class TestTP004Classification(unittest.TestCase):
+
+    def test_tp004a_boosts_0_to_30_exact(self):
+        # the audit's grid, at the audit's diagnostic
+        # precision (dps 80; at dps 50 the same family
+        # additionally trips the reality band from
+        # y ~ 30 -- see the precision-grid test below)
+        from stress_audit import spectrum
+        mp.dps = 80
+        for y in (0, 5, 10, 15, 20, 25, 30):
+            mg = spectrum.margins_mp(_boosted_that(y))
+            self.assertEqual(mg['classification'],
+                             'TYPE_I', f'y={y}')
+            # invariant to the conditioning scale
+            # (~4e-12 at dps 80; the auditor's "exact"
+            # was at printed precision -- the margins
+            # are NOT bit-exact under boost, and this
+            # test does not pretend otherwise)
+            for got, want in zip(
+                    (mg['nec'], mg['wec'], mg['sec'],
+                     mg['dec']), (5, 4, 5, 1)):
+                self.assertLess(
+                    abs(got - want), mp.mpf('1e-9'),
+                    f'y={y}')
+        mp.dps = 50
+
+    def test_tp004a_rapidity_40_never_bare_false(self):
+        from stress_audit import spectrum
+        mp.dps = 80
+        mg = spectrum.margins_mp(_boosted_that(40))
+        self.assertIsNot(mg['typeI'], False)
+        if mg['typeI']:
+            for got, want in zip(
+                    (mg['nec'], mg['wec'], mg['sec'],
+                     mg['dec']), (5, 4, 5, 1)):
+                self.assertLess(abs(got - want),
+                                mp.mpf('1e-9'))
+        else:
+            self.assertIsNone(mg['typeI'])
+            self.assertEqual(mg['classification'],
+                             'INDETERMINATE')
+        mp.dps = 50
+
+    def test_tp004_precision_grid_never_wrong(self):
+        # across precisions the boosted family must
+        # return the exact margins or INDETERMINATE --
+        # never a decisive wrong answer (v0.1.0 at
+        # dps 50 returned complex_pair at y=30/40 and
+        # no_unique_timelike at y=35; an early repair
+        # draft returned margins of 1.23e5 at dps 50 /
+        # y=35 before the precision cross-check)
+        from stress_audit import spectrum
+        for dps in (30, 50):
+            mp.dps = dps
+            for y in (20, 30, 35, 40):
+                mg = spectrum.margins_mp(_boosted_that(y))
+                if mg['typeI']:
+                    for got, want in zip(
+                            (mg['nec'], mg['wec'],
+                             mg['sec'], mg['dec']),
+                            (5, 4, 5, 1)):
+                        self.assertLess(
+                            abs(got - want),
+                            mp.mpf('1e-6'),
+                            f'dps={dps} y={y}')
+                else:
+                    self.assertIsNone(
+                        mg['typeI'],
+                        f'dps={dps} y={y}: {mg}')
+                    self.assertEqual(
+                        mg['classification'],
+                        'INDETERMINATE')
+        mp.dps = 50
+
+    def test_tp004_three_state_distinction(self):
+        from stress_audit import spectrum
+        mp.dps = 50
+        # genuinely non-Type-I: the flux tensor with a
+        # complex eigenpair (also in the v0.1.0 suite)
+        flux = mp.matrix([[0, 1, 0, 0], [1, 0, 0, 0],
+                          [0, 0, 0, 0], [0, 0, 0, 0]])
+        bad = spectrum.classify_mp(flux)
+        self.assertIs(bad['typeI'], False)
+        self.assertEqual(bad['classification'],
+                         'NOT_TYPE_I')
+        # undecidable at dps 80: y = 60 boost, eta-norm
+        # ~ -2e-120 inside the decidability band
+        mp.dps = 80
+        und = spectrum.classify_mp(_boosted_that(60))
+        self.assertIsNone(und['typeI'])
+        self.assertEqual(und['classification'],
+                         'INDETERMINATE')
+        self.assertGreaterEqual(und['n_undecidable'], 1)
+        # and the y = 40 tensor that is decidable at
+        # dps 80 is undecidable at dps 30: three states
+        # across precisions
+        mp.dps = 30
+        und30 = spectrum.classify_mp(_boosted_that(40))
+        self.assertIsNone(und30['typeI'])
+        self.assertEqual(und30['classification'],
+                         'INDETERMINATE')
+        mp.dps = 50
+
+    def test_tp004b_degeneracy_sweep(self):
+        from stress_audit import spectrum
+        # timelike eigenvalue -2, a spatial eigenvalue
+        # -2 + eps approaching it; NEC margin is
+        # exactly eps.  Classification must stay Type I
+        # and the margin must track eps, at gaps down
+        # to 1e-70 (dps 100 so the gap is resolvable).
+        mp.dps = 100
+        for eps in ('1e-10', '1e-30', '1e-70'):
+            e = mp.mpf(eps)
+            That = mp.diag([mp.mpf(2), -2 + e,
+                            mp.mpf(1), mp.mpf(3)])
+            mg = spectrum.margins_mp(That)
+            self.assertEqual(mg['classification'],
+                             'TYPE_I', f'eps={eps}')
+            self.assertLess(abs(mg['nec'] - e), e / 10)
+        mp.dps = 50
+
+
+class TestCrossInstrumentConsistency(unittest.TestCase):
+    """Council item (A): the same tensor through the
+    relevant instruments must agree -- margins_mp vs
+    classify_mp on classification, and margins_f64 vs
+    margins_to_floats(margins_mp) on float-representable
+    values."""
+
+    def test_classification_agreement(self):
+        from stress_audit import spectrum
+        mp.dps = 50
+        cases = [
+            mp.diag([mp.mpf('0.5'), mp.mpf('0.1'),
+                     mp.mpf('0.1'), mp.mpf('0.1')]),
+            mp.matrix([[0, 1, 0, 0], [1, 0, 0, 0],
+                       [0, 0, 0, 0], [0, 0, 0, 0]]),
+            _boosted_that(20),
+            _boosted_that(60),
+        ]
+        for That in cases:
+            mg = spectrum.margins_mp(That)
+            cl = spectrum.classify_mp(That)
+            self.assertEqual(mg['classification'],
+                             cl['classification'])
+            self.assertEqual(mg['typeI'], cl['typeI'])
+
+    def test_f64_agrees_with_mp_on_float_scale(self):
+        from stress_audit import spectrum
+        import numpy as np
+        mp.dps = 50
+        That_mp = mp.diag([mp.mpf('0.5'), mp.mpf('0.1'),
+                           mp.mpf('0.2'), mp.mpf('-0.05')])
+        mg_mp = spectrum.margins_to_floats(
+            spectrum.margins_mp(That_mp))
+        mg_f = spectrum.margins_f64(
+            np.diag([0.5, 0.1, 0.2, -0.05]))
+        for k in spectrum.EC_KEYS:
+            self.assertAlmostEqual(mg_mp[k],
+                                   float(mg_f[k]),
+                                   places=12)

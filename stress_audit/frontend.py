@@ -419,7 +419,26 @@ def metric_derivatives(g, x, dps=50, h0=0.05):
     x0 = [mp.mpf(v) for v in x]
     if len(x0) != 4:
         raise ValueError('x must have 4 coordinates')
-    F0 = _mp_matrix(g(list(x0)))
+    raw0 = g(list(x0))
+    F0 = _mp_matrix(raw0)
+    # The callable's own output quantisation: a
+    # float64-valued callable's values are rounded at
+    # 2**-53 no matter what precision the differencing
+    # runs at, and its deep-step stencils are dominated
+    # by that quantisation.  The cross-check evidence
+    # floor below uses the larger of the cross
+    # precision's eps and this callable floor, so a
+    # float64 callable's quantisation noise is not
+    # mistaken for hidden variation (the README
+    # quick-start's float Schwarzschild callable is
+    # the standing example).
+    eps_call = mp.mpf(0)
+    for row in raw0:
+        for v in row:
+            if isinstance(v, mp.mpf) \
+                    or isinstance(v, (int, bool)):
+                continue
+            eps_call = mp.mpf(2) ** -53
     scale = _maxabs(F0)
     base = [mp.mpf(h0) * max(mp.mpf(1), abs(v)) for v in x0]
     first = [_Rich(1) for _ in range(4)]
@@ -478,11 +497,15 @@ def metric_derivatives(g, x, dps=50, h0=0.05):
     # disagreement evidence only for the part of its
     # deviation from the primary winning value that
     # exceeds its own roundoff floor at its own step
-    # (K * eps_cross * S / h^p, the _Rich floor form at
-    # the cross precision) -- roundoff wander in the
-    # cross ladder itself is not evidence.  The tensor
-    # is 'unresolved' when the evidence exceeds the
-    # safety-factored combined heuristic estimates.
+    # (K * eps_eff * S / h^p, the _Rich floor form;
+    # eps_eff is the larger of the cross precision's
+    # eps and the callable's own output quantisation,
+    # so a float64 callable's quantisation noise at
+    # deep steps is not evidence either) -- roundoff
+    # wander in the cross ladder itself is not
+    # evidence.  The tensor is 'unresolved' when the
+    # evidence exceeds the safety-factored combined
+    # heuristic estimates.
     phi = (1 + mp.sqrt(5)) / 2
     seed = sum(mp.mpf(i + 1) * x0[i] for i in range(4))
     frac = (mp.sin(seed * mp.mpf('127.1'))
@@ -496,7 +519,7 @@ def metric_derivatives(g, x, dps=50, h0=0.05):
     try:
         mp.dps = dps + 50
         F0c = _mp_matrix(g(list(x0)))
-        eps_c = mp.eps
+        eps_c = max(mp.eps, eps_call)
         for ratio, c in ((phi, 1), (phi, c_off)):
             cf, cp, cm, cs, chm = _ladder(
                 g, x0, F0c, base, ratio, nsteps_cross,

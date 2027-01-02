@@ -28,9 +28,13 @@ warp programme's phase record):
                 mass, shift and conformal profiles as
                 radial jets), through the corrected
                 "sound" route.
-* certificate-- the margin-variation cell certificate:
-                from point reads to a bound over a whole
-                cell of (r, theta) space.
+* certificate-- the margin-variation sampled cell
+                assessment: from point reads to a
+                sampled status over a cell of
+                (r, theta) space, under assumptions
+                carried in the result (v0.2.0; the
+                v0.1.0 'certified' semantics were
+                withdrawn by audit finding TP-003).
 
 These are auditing instruments.  They assert nothing
 about any particular spacetime; they measure.

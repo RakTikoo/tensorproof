@@ -13,7 +13,7 @@ import unittest
 
 from mpmath import mp
 
-from stress_audit import frontend, spectrum
+from stress_audit import certificate, frontend, spectrum
 
 
 def _aliasing_metric(delta, amplitude):
@@ -159,3 +159,104 @@ class TestTP005FrontendStatus(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+# ------------------------------------------------------
+# TP-003 -- the cell assessment must never certify.
+# The auditor's construction: a smooth margin field
+# that is 1.0 at every sample and stencil point of the
+# cell [0,1] x [0,1] yet dips to -1.0 at the interior
+# point (0.2, 0.2):
+#     m(r, th) = 1 - 2 * bump,  bump = (1 - (d/rho)^2)^2
+#     for d < rho else 0,  d = dist to (0.2, 0.2),
+#     rho = 0.03.
+# Every grid point ({0, 0.5, 1}^2) and every stencil
+# point (centre (0.5, 0.5) +/- 0.25 / 0.125 per axis)
+# is at distance >= 0.28 > rho from the dip centre, so
+# all sampled/stencil values are exactly 1.0 and the
+# v0.1.0 allowance was B = 0.0: v0.1.0 returned
+# certified=True while the true interior margin is
+# -1.0.  v0.2.0 may return at most SAMPLED_POSITIVE
+# (a statement about the samples under the stated
+# assumptions), must carry the assumptions as data,
+# and must not contain a 'certified' claim anywhere.
+# ------------------------------------------------------
+
+def _bump_read(beta, r, theta):
+    d2 = (r - 0.2) ** 2 + (theta - 0.2) ** 2
+    rho2 = 0.03 ** 2
+    if d2 < rho2:
+        bump = (1 - d2 / rho2) ** 2
+        m = 1.0 - 2.0 * bump
+    else:
+        m = 1.0
+    return {'min_margin': m, 'D3n': 1.0, 'vac': False}
+
+
+def _all_keys(obj):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield k
+            yield from _all_keys(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            yield from _all_keys(v)
+
+
+def _all_values(obj):
+    if isinstance(obj, dict):
+        for v in obj.values():
+            yield from _all_values(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            yield from _all_values(v)
+    else:
+        yield obj
+
+
+class TestTP003CertificateSemantics(unittest.TestCase):
+
+    def test_tp003_bump_cell(self):
+        # the construction itself: interior value -1.0
+        self.assertEqual(
+            _bump_read(1.0, 0.2, 0.2)['min_margin'], -1.0)
+        cert = certificate.cell_certificate(
+            _bump_read, 1.0, 0.0, 1.0, 0.0, 1.0)
+        # sampled values are all 1.0 and B is 0.0, as in
+        # the audit -- the numbers are unchanged; only
+        # the claim is.
+        self.assertEqual(cert['legs']['m']['sampled'], 1.0)
+        self.assertEqual(cert['legs']['m']['B'], 0.0)
+        # at most SAMPLED_POSITIVE, with assumptions as
+        # data, and no certification anywhere
+        self.assertEqual(cert['status'],
+                         'SAMPLED_POSITIVE')
+        self.assertIn('assumptions', cert)
+        self.assertEqual(
+            cert['assumptions']['bound_status'],
+            'heuristic_estimate_not_bound')
+        self.assertNotIn('certified', list(_all_keys(cert)))
+        self.assertNotIn('certified',
+                         [str(v) for v in _all_values(cert)])
+
+    def test_tp003_negative_sample_is_negative(self):
+        def read(beta, r, theta):
+            return {'min_margin': -0.5, 'D3n': 1.0,
+                    'vac': False}
+        cert = certificate.cell_certificate(
+            read, 1.0, 0.0, 1.0, 0.0, 1.0)
+        self.assertEqual(cert['status'], 'SAMPLED_NEGATIVE')
+        self.assertEqual(cert['legs']['m']['status'],
+                         'SAMPLED_NEGATIVE')
+
+    def test_tp003_allowance_covered_is_indeterminate(self):
+        # positive samples, but a steep field: the
+        # allowance covers the sampled margin
+        def read(beta, r, theta):
+            return {'min_margin': 0.01 + r, 'D3n': 1.0,
+                    'vac': False}
+        cert = certificate.cell_certificate(
+            read, 1.0, 0.0, 4.0, 0.0, 0.5)
+        self.assertEqual(cert['legs']['m']['status'],
+                         'INDETERMINATE')
+        self.assertEqual(cert['status'], 'INDETERMINATE')

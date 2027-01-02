@@ -1,8 +1,16 @@
-"""Banked reproduction: the packaged cell certificate
-vs two banked cells of phase 987 stage 1
+"""Banked reproduction: the packaged sampled cell
+assessment vs two banked cells of phase 987 stage 1
 (p987_stage1_partial.json): the first thin_sec /
-beta=0.1363 cell (uncertified; dust-scale margins) and
-the first certified band_left / beta=1.0 cell.
+beta=0.1363 cell (not positive; dust-scale margins) and
+the first banked-positive band_left / beta=1.0 cell.
+
+The banked records predate v0.2.0 and carry a boolean
+'certified' (the v0.1.0 semantics, withdrawn by the
+TP-003 audit finding); the comparison below maps
+banked certified=True to the v0.2.0 status
+SAMPLED_POSITIVE and certified=False to
+not-SAMPLED_POSITIVE, and compares the sampled minima
+and allowances numerically as before.
 
 The point read is the packaged point_read_mp in the
 987 banked form (frame='radial') on the lineage member
@@ -67,7 +75,10 @@ for banked in targets:
         print(f"  leg {leg}: banked sampled={b['sampled']} "
               f"B={b['B']} cert={b['certified']} | "
               f"repro sampled={g['sampled']} B={g['B']} "
-              f"cert={g['certified']} | diffs sampled={ds} "
+              f"status={g['status']} | diffs sampled={ds} "
               f"B={dB}")
-    print(f"  certified: banked {banked['certified']} "
-          f"repro {got['certified']}")
+    print(f"  positive: banked certified "
+          f"{banked['certified']} repro status "
+          f"{got['status']} "
+          f"(match: {(got['status'] == 'SAMPLED_POSITIVE')"
+          f" == bool(banked['certified'])})")

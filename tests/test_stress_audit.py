@@ -332,19 +332,27 @@ class TestCertificate(unittest.TestCase):
                     'vac': False}
         return read
 
-    def test_gentle_field_certifies(self):
+    def test_gentle_field_sampled_positive(self):
         read = self._read(lambda r, th: 1.0 + 0.1 * r)
         cert = sa.certificate.cell_certificate(
             read, 1.0, 0.0, 1.0, 0.0, 0.5)
-        self.assertTrue(cert['certified'])
+        self.assertEqual(cert['status'],
+                         'SAMPLED_POSITIVE')
+        self.assertEqual(cert['legs']['m']['status'],
+                         'SAMPLED_POSITIVE')
         self.assertAlmostEqual(
             cert['legs']['m']['sampled'], 1.0, places=12)
+        self.assertIn('assumptions', cert)
+        self.assertNotIn('certified', cert)
 
     def test_negative_sample_fails(self):
         read = self._read(lambda r, th: 0.1 - r)
         cert = sa.certificate.cell_certificate(
             read, 1.0, 0.0, 1.0, 0.0, 0.5)
-        self.assertFalse(cert['certified'])
+        self.assertEqual(cert['legs']['m']['status'],
+                         'SAMPLED_NEGATIVE')
+        self.assertEqual(cert['status'],
+                         'SAMPLED_NEGATIVE')
 
     def test_undefined_leg_fails(self):
         def read(beta, r, theta):
@@ -352,7 +360,9 @@ class TestCertificate(unittest.TestCase):
                     'vac': False}
         cert = sa.certificate.cell_certificate(
             read, 1.0, 0.0, 1.0, 0.0, 0.5)
-        self.assertFalse(cert['certified'])
+        self.assertEqual(cert['legs']['m']['status'],
+                         'INDETERMINATE')
+        self.assertEqual(cert['status'], 'INDETERMINATE')
         self.assertEqual(cert['legs']['m']['reason'],
                          'sample_undefined')
 

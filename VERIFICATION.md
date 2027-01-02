@@ -111,29 +111,42 @@ derivative tensors; FLRW dust and de Sitter G against
 closed forms; `einstein_mp` matches `einstein_td` to
 float64 roundoff on a manufactured metric.
 
-## 4. certificate (margin-variation cell certificate)
+## 4. certificate (margin-variation sampled cell assessment)
 
 Banked reproduction (phase 987 stage 1,
 `p987_stage1_partial.json`), via packaged
 `cell_certificate` over packaged point reads:
 
 - thin_sec cell, β=0.1363, r ∈ [2.5, 2.51],
-  θ ∈ [0, 0.3142] (uncertified; dust-scale margins):
+  θ ∈ [0, 0.3142] (not positive; dust-scale margins):
   margin leg sampled 3.7619841114737356e-56, B
   1.428889211551491e-33 — **diff 0.0** on both; D leg
   sampled 1.0270238369883877e-27, B
-  5.081590766870569e-28 — **diff 0.0**; cell verdict
-  False as banked.
+  5.081590766870569e-28 — **diff 0.0**; cell not
+  SAMPLED_POSITIVE, as banked (banked verdict False).
 - band_left cell, β=1.0, r ∈ [12.3, 12.34],
-  θ ∈ [0, 0.3927] (certified): margin leg sampled
+  θ ∈ [0, 0.3927] (banked positive): margin leg sampled
   1.1150298509837859e-4, B 1.986564776366371e-6 —
   **diff 0.0**; D leg sampled 6.12937507210728e-12, B
-  4.597925069132402e-12 — **diff 0.0**; cell verdict
-  True as banked.
+  4.597925069132402e-12 — **diff 0.0**; cell
+  SAMPLED_POSITIVE, as banked (banked verdict True).
 
 Context from the banked record (not re-run): the full
 stage-1 sweep retrodicted 1,534/1,534 banked violation
 points with 0 falsifications.
+
+**Limitation (v0.2.0, audit finding TP-003).** The
+banked "verdicts" above are the v0.1.0 boolean
+`certified`; v0.2.0 replaced it with a sampled status
+(see AUDIT_v0.1.0.md). The sampled assessment cannot
+rule out variation between its sample and stencil
+points: the audit's counterexample field is 1.0 at
+every sample and stencil point of the cell
+[0, 1] × [0, 1] yet reaches −1.0 at the interior point
+(0.2, 0.2), and v0.1.0 returned certified=True with
+B = 0.0 on it. The 1,534/1,534 retrodictions are an
+empirical record on that corpus, not evidence the
+assessment bounds the continuum.
 
 ## 5. Unit suite
 
@@ -141,8 +154,8 @@ points with 0 falsifications.
 from stage 1 plus 6 front-end tests), all passing under
 both interpreters. Three examples in `examples/` run
 clean (Schwarzschild max |T| = 7.1e-54 at 50 digits;
-the certificate example certifies a gentle field and
-refuses a dipping one; the front-end example prints
+the assessment example returns SAMPLED_POSITIVE for a
+gentle field and SAMPLED_NEGATIVE for a dipping one; the front-end example prints
 its differencing estimate alongside the read).
 
 ## 6. frontend (metric-callable front end, stage 2a)

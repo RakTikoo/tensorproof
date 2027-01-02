@@ -1,5 +1,13 @@
 # Council brief — packaging a GR energy-condition audit library
 
+> **v0.2.0 note (TP-003).** This brief describes v0.1.0 as
+> sent to the council in December 2026 and is kept as a
+> historical record. Its description of `certificate` as
+> bounding a read's variation over a whole cell, with a
+> cell that "certifies", is superseded: the v0.1.0 audit
+> (AUDIT_v0.1.0.md, TP-003) falsified that semantics, and
+> v0.2.0 ships a sampled cell assessment instead.
+
 You are advising on a small open-source Python library extracted
 from a long-running numerical general-relativity research
 programme. The library contains ONLY auditing instruments — tools

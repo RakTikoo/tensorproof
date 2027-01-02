@@ -63,12 +63,16 @@ claim about any spacetime.
   from (a frame-tensor derivative term that had escaped
   a 1/r factor).
 - **`stress_audit.certificate`** — a margin-variation
-  cell certificate: given any point-read callable
-  returning (min margin, D3n) over (r, θ), bound the
-  read's variation over a whole cell with
-  Richardson-allowance stencil bounds and a secant
-  floor (safety factor 2). A cell certifies when
-  sampled_min − B > 0 on both legs.
+  sampled cell assessment: given any point-read
+  callable returning (min margin, D3n) over (r, θ),
+  estimate the read's variation over a cell with
+  Richardson-allowance stencil estimates and a secant
+  floor (safety factor 2). The result is a sampled
+  status (`SAMPLED_POSITIVE` / `SAMPLED_NEGATIVE` /
+  `INDETERMINATE`) with its assumptions carried as
+  data — never a certification: no finite sampling
+  rules out variation between the sampled points (see
+  `AUDIT_v0.1.0.md`, TP-003).
 
 ## Two derivative paths
 
@@ -91,7 +95,16 @@ supply the derivatives, and they are not equivalent:
   and if the estimate exceeds the tolerance (`diff_tol`,
   default 1e-12) the result says so in plain language
   (`diff_warning`, `within_tol = False`) — a
-  differenced read is never presented as exact. Note
+  differenced read is never presented as exact. The
+  estimates are heuristic, not bounds: since v0.2.0
+  the dyadic step ladder is cross-checked against two
+  non-dyadic step schedules at higher precision, and
+  when the schedules disagree beyond the combined
+  heuristic estimates the result is marked
+  `INDETERMINATE` (`derivatives_status`) rather than
+  trusted (see `AUDIT_v0.1.0.md`, TP-005). Agreement
+  between schedules is a heuristic estimate only,
+  never a verification of the derivatives. Note
   that a metric callable returning float64 values has
   a float64 noise floor, and the estimate will show
   it: expect the flag, and either supply derivatives
@@ -133,7 +146,10 @@ def read(beta, r, theta):
 cell = certificate.cell_certificate(
     read, beta=1.0, r_lo=0.0, r_hi=1.0,
     th_lo=0.0, th_hi=0.5)
-print(cell['certified'], cell['legs']['m']['B'])
+print(cell['status'], cell['legs']['m']['B'])
+# status is a sampled assessment under the
+# assumptions in cell['assumptions'], not a
+# certificate about the whole cell
 ```
 
 See `examples/` for a front-end walkthrough
@@ -141,22 +157,25 @@ See `examples/` for a front-end walkthrough
 dust margins against the analytic value), a full point
 audit (Schwarzschild returns zero stress-energy at
 50-digit precision; the same mass profile with a flat
-lapse does not) and a certificate walkthrough.
+lapse does not) and a sampled-assessment walkthrough.
 
 ## Verification
 
 Every instrument was re-run against the banked records
 of the research programme it was extracted from: banked
 point reads, a banked break point, banked D3 values in
-both frames, and banked certificate cells all reproduce
+both frames, and banked assessed cells all reproduce
 at diff 0.0; the Einstein core matches sympy and
 analytic FLRW values at float64 roundoff. The front end
 is verified separately, on Schwarzschild and FLRW
 through both derivative paths, with its differencing
 estimates checked against the actual deviations (they
-bracket them on every case). Full numbers:
-`VERIFICATION.md`. An external two-model council review
-of usability and novelty: `COUNCIL.md`.
+bracketed them on the cases in `VERIFICATION.md`; the
+estimates are heuristic, not bounds — see
+`AUDIT_v0.1.0.md`, TP-005). Full numbers:
+`VERIFICATION.md`. The external audit of v0.1.0 and its
+findings: `AUDIT_v0.1.0.md`. An external two-model
+council review of usability and novelty: `COUNCIL.md`.
 
 ## Dependencies
 

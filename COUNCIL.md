@@ -18,6 +18,36 @@ function-name suggestions do not map 1:1 onto the code.
 
 ---
 
+**ERRATA — v0.2.0 (audit finding TP-003, see
+`AUDIT_v0.1.0.md`).** The external audit of v0.1.0
+falsified the strong claims this record makes about
+the cell certificate. The following statements in the
+verbatim responses below are WITHDRAWN and must not be
+relied on: "a rigorously derived bound on the
+variation of the margin over a rectangular cell";
+"a built-in, provably safe cell-wise bound for
+energy-condition margins"; "automated theorem-proving
+style checks"; "rigorous domain bounds (certificate)";
+"a rigorous Richardson-allowance finite-difference
+bounding scheme ... It moves the library from
+*measurement* to *proof*"; and the synthesis's
+repetition of "provably safe" below. The audit
+exhibited a smooth margin field that is 1.0 at every
+sample and stencil point of a cell yet dips to −1.0 in
+the interior, on which v0.1.0 returned certified=True
+with variation allowance B = 0. Corrected description:
+the instrument is a SAMPLED cell assessment — a grid
+minimum plus a heuristic variation allowance under
+stated smoothness assumptions — which retrodicted
+1,534/1,534 banked breaks on the phase-987 corpus (an
+empirical performance record, not a proof). v0.2.0
+returns a sampled status with its assumptions as data
+and contains no certification claim. The verbatim
+responses are left unedited as a historical record;
+this errata supersedes them on this point.
+
+---
+
 # Groq — openai/gpt-oss-120b
 
 Below is a concise but thorough “council report” that addresses each of the three questions you asked.  
@@ -245,6 +275,12 @@ Against SymPy (`sympy.diffgeom`), EinsteinPy, and SageManifolds:
    provides a built-in, provably safe cell-wise bound for
    energy-condition margins." Gemini: "genuinely rare...
    moves the library from *measurement* to *proof*."
+   [v0.2.0 correction: the "provably safe" / "proof"
+   characterisation is withdrawn — see the errata at the
+   top of this file and AUDIT_v0.1.0.md (TP-003). The
+   instrument is a sampled cell assessment under stated
+   assumptions; its novelty as a packaged sampled
+   diagnostic stands, the certification claim does not.]
 2. **The true-vs-metric frame distinction is real and worth
    keeping** — both seats call it a codified guard against an
    insidious bug class — **but it must be guarded**, not left

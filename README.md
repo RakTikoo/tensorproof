@@ -1,12 +1,16 @@
-# stress-audit
+# tensorproof
 
 Numerical and symbolic auditing tools for energy
 conditions in general-relativity spacetimes: given a
 metric and its stress-energy tensor, measure — at
 arbitrary precision, with the frame subtleties made
 explicit — whether the classical energy conditions
-(NEC, WEC, SEC, DEC) hold, and bound those measurements
-over whole cells of a parameter grid.
+(NEC, WEC, SEC, DEC) hold, and assess those
+measurements over cells of a parameter grid from
+samples, under stated assumptions. (The distribution
+is `tensorproof`; the import package is
+`stress_audit`. v0.1.0's README named a distribution
+that did not exist — see `AUDIT_v0.1.0.md`, REL-001.)
 
 This library contains instruments only. It makes no
 claim about any spacetime.
@@ -113,7 +117,7 @@ supply the derivatives, and they are not equivalent:
 ## Install
 
 ```sh
-pip install stress-audit
+pip install tensorproof
 ```
 
 ## Quick start

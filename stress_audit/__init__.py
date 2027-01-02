@@ -43,7 +43,7 @@ about any particular spacetime; they measure.
 from . import (certificate, einstein, frames, frontend,
                spectrum, tcov)
 
-__version__ = '0.1.0'
+__version__ = '0.2.0'
 
 __all__ = ['frontend', 'frames', 'spectrum', 'einstein',
            'tcov', 'certificate', '__version__']

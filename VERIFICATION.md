@@ -158,6 +158,16 @@ the assessment example returns SAMPLED_POSITIVE for a
 gentle field and SAMPLED_NEGATIVE for a dipping one; the front-end example prints
 its differencing estimate alongside the read).
 
+*v0.2.0 update:* the suite is now **53 tests** — the 27
+above plus 26 audit-regression tests in
+`tests/test_audit_regressions.py` (the six v0.1.0 audit
+constructions and the v0.2.0 semantics tests; see
+`AUDIT_v0.1.0.md`). Full run: 53 tests, all passing.
+Four of the 27 were reworded for the v0.2.0 semantics
+(the three certificate status assertions and the
+mpf-literal comparisons in the spectrum test), each
+with the reason recorded in its commit.
+
 ## 6. frontend (metric-callable front end, stage 2a)
 
 Verified by `verification/verify_frontend.py` on two
